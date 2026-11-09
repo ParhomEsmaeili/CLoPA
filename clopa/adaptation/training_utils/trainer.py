@@ -476,7 +476,7 @@ class Trainer:
         del per_iter_metric_dict
         torch.cuda.empty_cache() #This is getting a bit annoying.......
 
-    def call_backwards(self, loss: torch.Tensor, num_iter: int):
+    def call_backwards(self, loss: dict, num_iter: int):
         #Selected losses to merge:
         # if self.loss_wrapper_conf['used_outputs'] == 'all': #Use all per-iter outputs.
         #     # used_losses = {
@@ -495,6 +495,12 @@ class Trainer:
             #         [torch.mean(torch.stack(used_losses[i])) for i in range(batch_size)]
             #         )
             #     )
+            #NOTE: The 1/num_iter normalises the grad accumulation across the interaction loop.
+            #This method is called once per iteration (the initial prediction + each edit), each
+            #doing a backward that ACCUMULATES gradients (optimiser.zero_grad() only happens later
+            #in update_parameters). Without the 1/num_iter the accumulated gradient would be the SUM
+            #of num_iter per-iteration gradients; scaling each step by 1/num_iter makes it the MEAN,
+            #so the update magnitude stays independent of the number of edit interactions.
             total_loss = (1 / num_iter) * torch.mean(torch.stack(list(loss.values())))
             total_loss = total_loss.to(device=self.device) #Lets move this to the correct device for the update.
         self.grad_scaler.scale(total_loss).backward()
