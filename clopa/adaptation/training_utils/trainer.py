@@ -1123,8 +1123,8 @@ class Trainer:
             # optimiser_params['params'] = dict() #We will add the different param groups under the 'params' key in the optimiser params dict, this is what the optimiser expects for nested param groups.
             for group_name, group_params in params_to_optimise.items():
                 subdict = dict()
-                if group_name not in params_to_optimise.keys():
-                    raise RuntimeError(f"Group name {group_name} in optimiser config not found in extracted trainable params when setting up optimiser!")
+                if group_name not in optimiser_params.keys():
+                    raise RuntimeError(f"Group name {group_name} in extracted trainable params not found in optimiser config when setting up optimiser!")
                 subdict.update(optimiser_params[group_name])
                 #we add the base params.
                 #now we add the trainable params
@@ -1485,6 +1485,8 @@ class Trainer:
 
                     self.train(epoch_num)
                     torch.cuda.empty_cache()
+                    #PyTorch does not step the LR scheduler automatically, so we step it once per epoch here (after training, before any checkpoint is saved).
+                    self.current_lr_scheduler.step()
                     new_best = self.validate(epoch_num=epoch_num)
         #################################################################################
         
@@ -1549,6 +1551,8 @@ class Trainer:
 
                 self.train(epoch_num)
                 torch.cuda.empty_cache()
+                #PyTorch does not step the LR scheduler automatically, so we step it once per epoch here (after training, before any checkpoint is saved).
+                self.current_lr_scheduler.step()
                 new_best = self.validate(epoch_num=epoch_num)
                 #TODO: Implement logic for saving checkpoints here, etc.
                 
